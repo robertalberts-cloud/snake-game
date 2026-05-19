@@ -47,10 +47,14 @@ export default function SnakePage() {
   const [playerName, setPlayerName] = useState("");
   const [score, setScore] = useState(0);
   const [gameId, setGameId] = useState(0);
+  const transitionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem(NAME_KEY);
     if (saved) setPlayerName(saved);
+    return () => {
+      if (transitionRef.current) clearTimeout(transitionRef.current);
+    };
   }, []);
 
   function startGame() {
@@ -64,7 +68,7 @@ export default function SnakePage() {
     saveScore(playerName.trim(), finalScore);
     setScore(finalScore);
     setPhase("gameover");
-    setTimeout(() => setPhase("leaderboard"), 1400);
+    transitionRef.current = setTimeout(() => setPhase("leaderboard"), 1400);
   }
 
   return (

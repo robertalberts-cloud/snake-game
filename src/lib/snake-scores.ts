@@ -31,5 +31,5 @@ export function getTopN(n: number): ScoreEntry[] {
 export function getPlayerRank(name: string, score: number): number {
   const scores = getScores();
   const idx = scores.findIndex((e) => e.name === name && e.score === score);
-  return idx === -1 ? scores.length : idx + 1;
+  return idx === -1 ? scores.length + 1 : idx + 1;
 }
