@@ -16,8 +16,16 @@ type GameState = {
 };
 
 const GRID = 20;
-const TICK_MS = 150;
 const NAME_KEY = "snake_player_name";
+const LEVEL_KEY = "snake_level";
+
+type Level = "easy" | "medium" | "hard";
+
+const LEVELS: Record<Level, { label: string; tickMs: number; hint: string }> = {
+  easy:   { label: "Easy",   tickMs: 200, hint: "Chill" },
+  medium: { label: "Medium", tickMs: 150, hint: "Classic" },
+  hard:   { label: "Hard",   tickMs: 90,  hint: "Sweat" },
+};
 
 const OPPOSITE: Record<Dir, Dir> = {
   up: "down", down: "up", left: "right", right: "left",
@@ -47,15 +55,23 @@ export default function SnakePage() {
   const [playerName, setPlayerName] = useState("");
   const [score, setScore] = useState(0);
   const [gameId, setGameId] = useState(0);
+  const [level, setLevel] = useState<Level>("medium");
   const transitionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem(NAME_KEY);
-    if (saved) setPlayerName(saved);
+    const savedName = localStorage.getItem(NAME_KEY);
+    if (savedName) setPlayerName(savedName);
+    const savedLevel = localStorage.getItem(LEVEL_KEY) as Level | null;
+    if (savedLevel && savedLevel in LEVELS) setLevel(savedLevel);
     return () => {
       if (transitionRef.current) clearTimeout(transitionRef.current);
     };
   }, []);
+
+  function handleLevelChange(l: Level) {
+    setLevel(l);
+    localStorage.setItem(LEVEL_KEY, l);
+  }
 
   function startGame() {
     localStorage.setItem(NAME_KEY, playerName.trim());
@@ -78,15 +94,21 @@ export default function SnakePage() {
           <span className="font-[family-name:var(--font-display)] font-medium text-[color:var(--color-accent)]">
             ◆ Snake
           </span>
-          <span>{phase === "playing" ? playerName : "Classic · No mercy"}</span>
+          <span>{phase === "playing" ? playerName : `${LEVELS[level].label} · ${LEVELS[level].hint}`}</span>
         </header>
 
         <div className="flex flex-1 items-center justify-center py-12">
           {phase === "entry" && (
-            <NameEntry name={playerName} onChange={setPlayerName} onStart={startGame} />
+            <NameEntry
+              name={playerName}
+              onChange={setPlayerName}
+              level={level}
+              onLevelChange={handleLevelChange}
+              onStart={startGame}
+            />
           )}
           {phase === "playing" && (
-            <SnakeGame key={gameId} onGameOver={handleGameOver} />
+            <SnakeGame key={gameId} tickMs={LEVELS[level].tickMs} onGameOver={handleGameOver} />
           )}
           {phase === "gameover" && (
             <GameOver score={score} />
@@ -114,10 +136,14 @@ export default function SnakePage() {
 function NameEntry({
   name,
   onChange,
+  level,
+  onLevelChange,
   onStart,
 }: {
   name: string;
   onChange: (v: string) => void;
+  level: Level;
+  onLevelChange: (l: Level) => void;
   onStart: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -137,7 +163,42 @@ function NameEntry({
       <p className="mt-6 max-w-[55ch] text-lg leading-relaxed text-[color:var(--color-text)]/70">
         Your score will be saved to the leaderboard. Make it count.
       </p>
-      <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-stretch">
+
+      <div className="mt-10 flex flex-col gap-3">
+        <p className="text-xs uppercase tracking-[0.28em] text-[color:var(--color-muted)]">Difficulty</p>
+        <div className="flex gap-3" role="radiogroup" aria-label="Difficulty">
+          {(Object.entries(LEVELS) as [Level, typeof LEVELS[Level]][]).map(([key, cfg]) => {
+            const active = level === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => onLevelChange(key)}
+                className="flex flex-col items-start rounded-xl border px-4 py-3 transition"
+                style={{
+                  backgroundColor: active ? "color-mix(in srgb, var(--color-accent) 15%, var(--color-surface))" : "var(--color-surface)",
+                  borderColor: active ? "var(--color-accent)" : "var(--color-border)",
+                  boxShadow: active ? "0 0 10px color-mix(in srgb, var(--color-accent) 20%, transparent)" : "none",
+                }}
+              >
+                <span
+                  className="font-[family-name:var(--font-display)] text-sm font-bold uppercase tracking-[0.1em]"
+                  style={{ color: active ? "var(--color-accent)" : "var(--color-text)" }}
+                >
+                  {cfg.label}
+                </span>
+                <span className="mt-0.5 text-xs" style={{ color: "var(--color-muted)" }}>
+                  {cfg.hint}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-stretch">
         <input
           ref={inputRef}
           type="text"
@@ -164,7 +225,7 @@ function NameEntry({
 
 // ─── Snake game ───────────────────────────────────────────────────────────────
 
-function SnakeGame({ onGameOver }: { onGameOver: (score: number) => void }) {
+function SnakeGame({ tickMs, onGameOver }: { tickMs: number; onGameOver: (score: number) => void }) {
   const gsRef = useRef<GameState | null>(null);
   if (!gsRef.current) {
     const snake = initSnake();
@@ -223,7 +284,7 @@ function SnakeGame({ onGameOver }: { onGameOver: (score: number) => void }) {
       }
 
       rerender();
-    }, TICK_MS);
+    }, tickMs);
 
     return () => clearInterval(id);
   }, []);
