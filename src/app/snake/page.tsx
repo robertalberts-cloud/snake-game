@@ -94,7 +94,7 @@ export default function SnakePage() {
           <span className="font-[family-name:var(--font-display)] font-medium text-[color:var(--color-accent)]">
             ◆ Snake
           </span>
-          <span>{phase === "playing" ? playerName : "Classic · No mercy"}</span>
+          <span>{phase === "playing" ? playerName : `${LEVELS[level].label} · ${LEVELS[level].hint}`}</span>
         </header>
 
         <div className="flex flex-1 items-center justify-center py-12">
@@ -166,13 +166,15 @@ function NameEntry({
 
       <div className="mt-10 flex flex-col gap-3">
         <p className="text-xs uppercase tracking-[0.28em] text-[color:var(--color-muted)]">Difficulty</p>
-        <div className="flex gap-3">
+        <div className="flex gap-3" role="radiogroup" aria-label="Difficulty">
           {(Object.entries(LEVELS) as [Level, typeof LEVELS[Level]][]).map(([key, cfg]) => {
             const active = level === key;
             return (
               <button
                 key={key}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 onClick={() => onLevelChange(key)}
                 className="flex flex-col items-start rounded-xl border px-4 py-3 transition"
                 style={{
